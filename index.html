@@ -53,6 +53,14 @@ html,body{height:100%;background:var(--bg);color:var(--label);
 body.pip #title,body.pip #btnFloat,body.pip #btnSet{display:none}
 body.pip #bar{min-height:34px;font-size:15px}
 body.pip #bar button{min-height:34px;font-size:15px}
+/* МИНИ-РЕЖИМ: только сумма */
+body.mini #bar{display:none}
+body.mini #app{padding:0 6px;border-width:2px;justify-content:center}
+body.mini #panels{margin:0;gap:0;justify-content:center}
+body.mini .panel{background:none;border:0;padding:0;border-radius:0;justify-content:center}
+body.mini .val{font-size:80vh;line-height:1;text-align:center}
+body.mini #toast{display:none!important}
+.tag{font-size:.42em;vertical-align:middle;color:var(--demo);margin-right:.2em}
 /* настройки */
 #settings{position:fixed;inset:0;background:rgba(20,12,8,.97);overflow:auto;padding:24px;font-family:"Segoe UI",system-ui,sans-serif;z-index:5}
 #settings h2{color:var(--plus);font-size:28px;margin-bottom:16px}
@@ -75,7 +83,7 @@ body.pip #bar button{min-height:34px;font-size:15px}
     <span id="conn" title="Связь">●</span>
     <span id="title">СЧЁТЧИК ПРИБЫЛИ</span>
     <span class="sp"></span>
-    <button id="btnFloat" title="Плавающее окно поверх всех">⧉</button>
+    <button id="btnFloat" title="Мини-окно: только сумма, поверх всех программ">▭ Мини</button>
     <button id="btnView" title="Вид">Авто</button>
     <button id="btnSet" title="Настройки">⚙</button>
   </div>
@@ -178,9 +186,19 @@ function render(){
   c.title = connOk ? "Связь есть" : (connErr || "Нет связи");
 
   const secs = pickLayout(state, cfg.view);
+  const mini = $("app").ownerDocument.body.classList.contains("mini");
   const age = state && typeof state.updated_ts === "number" ? Date.now()/1000 - state.updated_ts : null;
   const stale = age !== null && age > cfg.stale;
   let html = "";
+  if (mini){                       // мини: одна сумма, без подписей
+    const name = secs[0], s = (state && state[name]) || {}, v = state ? pnlOf(s) : null;
+    const tag = !state ? "" : (name === "demo" ? '<span class="tag">Д</span>' : "");
+    const warn = stale && s.active ? '<span class="tag" style="color:var(--warn)">⚠</span>' : "";
+    const col = !state || (stale && s.active) ? "var(--dim)" : colorOf(v);
+    const tip = state ? `${name === "real" ? "РЕАЛ" : "ДЕМО"} ${money(v, s.currency)} ${pct(v, s.start_balance)}` : "ожидание данных";
+    $("panels").innerHTML = `<section class="panel only"><div class="val" title="${esc(tip)} · двойной щелчок — большое окно" style="color:${col}">${warn}${tag}${state ? esc(money(v, s.currency)) : "…"}</div></section>`;
+    fitValues(); return;
+  }
   secs.forEach((name, i) => {
     const big = i === 0, s = (state && state[name]) || {};
     const title = name === "real" ? "РЕАЛ" : "ДЕМО";
@@ -266,17 +284,17 @@ function gauss(){ let u = 0, v = 0; while(!u) u = Math.random(); while(!v) v = M
 // ---------- плавающее окно поверх всех (Chrome / Edge на ПК)
 let pipWin = null;
 async function openFloat(){
-  if (!("documentPictureInPicture" in window)){
-    toast("Плавающее окно есть в Chrome и Edge на ПК. На планшете используйте разделённый экран.");
-    return;
+  if (!("documentPictureInPicture" in window)){   // планшет / другой браузер: мини-вид в этом же окне
+    toggleMiniHere(true); return;
   }
   if (pipWin){ pipWin.close(); return; }
-  pipWin = await documentPictureInPicture.requestWindow({width: 460, height: 230});
+  pipWin = await documentPictureInPicture.requestWindow({width: cfg.miniW || 170, height: cfg.miniH || 60});
   const st = pipWin.document.createElement("style");
   st.textContent = $("mainStyle").textContent;
   pipWin.document.head.append(st);
   pipWin.document.title = "Счётчик прибыли";
-  pipWin.document.body.classList.add("pip");
+  pipWin.document.body.classList.add("pip", "mini");
+  pipWin.addEventListener("resize", () => { cfg.miniW = pipWin.innerWidth; cfg.miniH = pipWin.innerHeight; save(); fitValues(); });
   pipWin.document.body.append($("app"));
   pipWin.addEventListener("pagehide", () => {
     document.body.prepend($("app"));
@@ -286,11 +304,21 @@ async function openFloat(){
 }
 
 // ---------- управление
+function toggleMiniHere(on){
+  document.body.classList.toggle("mini", on);
+  render();
+}
 function cycleView(){ cfg.view = VIEWS[(VIEWS.indexOf(cfg.view) + 1) % VIEWS.length]; save(); render(); }
 function bindGestures(doc){
   let lastTap = 0;
   doc.getElementById("panels").addEventListener("pointerup", () => {   // двойное касание = сменить вид
-    const now = Date.now(); if (now - lastTap < 350){ cycleView(); lastTap = 0; } else lastTap = now;
+    const now = Date.now();
+    if (now - lastTap < 350){
+      lastTap = 0;
+      const d = $("app").ownerDocument;
+      if (d.body.classList.contains("mini")){ if (pipWin) pipWin.close(); else toggleMiniHere(false); }
+      else cycleView();
+    } else lastTap = now;
   });
 }
 $("btnView").onclick = cycleView;
