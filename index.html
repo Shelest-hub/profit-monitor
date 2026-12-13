@@ -7,11 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Прибыль">
+<meta name="apple-mobile-web-app-title" content="Счётчик">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Счётчик прибыли</title>
+<title>Счётчик</title>
 <style id="mainStyle">
 :root{
   --bg:#24170F; --panel:#33221A; --border:#9A6630;
@@ -292,7 +292,7 @@ async function openFloat(){
   const st = pipWin.document.createElement("style");
   st.textContent = $("mainStyle").textContent;
   pipWin.document.head.append(st);
-  pipWin.document.title = "Счётчик прибыли";
+  pipWin.document.title = "Счётчик";
   pipWin.document.body.classList.add("pip", "mini");
   pipWin.addEventListener("resize", () => { cfg.miniW = pipWin.innerWidth; cfg.miniH = pipWin.innerHeight; save(); fitValues(); });
   pipWin.document.body.append($("app"));
