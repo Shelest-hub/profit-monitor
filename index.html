@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#24170F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Прибыль">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Счётчик прибыли</title>
+<style id="mainStyle">
+:root{
+  --bg:#24170F; --panel:#33221A; --border:#9A6630;
+  --plus:#FFC233; --minus:#FF7A3D; --zero:#E8B870;
+  --label:#F0A850; --dim:#8C6A4A; --warn:#FF5533;
+  --real:#FFD24D; --demo:#C9A27A; --k:1;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--label);
+  font-family:Consolas,"SF Mono",Menlo,"Roboto Mono","DejaVu Sans Mono",monospace;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column;border:3px solid var(--border);
+  padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+#bar{display:flex;align-items:center;gap:10px;font-size:calc(17px*var(--k));font-weight:700;min-height:44px}
+#conn{font-size:1.2em}
+#title{letter-spacing:.06em;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+#bar button{background:var(--panel);color:var(--label);border:2px solid var(--border);border-radius:10px;
+  font:inherit;font-size:calc(17px*var(--k));min-width:46px;min-height:44px;padding:0 12px;cursor:pointer}
+#bar button:active{background:var(--border);color:#fff}
+#panels{flex:1;display:flex;flex-direction:column;gap:10px;margin-top:8px;min-height:0}
+.panel{flex:1;display:flex;flex-direction:column;justify-content:center;border-radius:14px;padding:10px 16px;min-height:0;overflow:hidden}
+.panel.big{background:var(--panel);flex:2.2}
+.panel.small{background:transparent;border:2px solid #4a3020}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:700}
+.big .top{font-size:calc(min(5.2vw,5.5vh,30px)*var(--k))}
+.small .top{font-size:calc(min(4vw,4.2vh,22px)*var(--k))}
+.age{font-weight:400;color:var(--dim);white-space:nowrap}
+.age.warn{color:var(--warn);font-weight:700}
+.val{text-align:right;font-weight:700;line-height:1.05;white-space:nowrap;font-variant-numeric:tabular-nums}
+.big .val{font-size:calc(min(18vw,24vh)*var(--k))}
+.small .val{font-size:calc(min(9vw,11vh)*var(--k))}
+.only .val{font-size:calc(min(20vw,34vh)*var(--k))}
+.sub{text-align:right;color:var(--label);line-height:1.35}
+.val{overflow:hidden}
+.big .sub{font-size:calc(min(4.6vw,5vh,28px)*var(--k))}
+.small .sub{font-size:calc(min(3.6vw,3.8vh,20px)*var(--k))}
+/* компактный вид в плавающем окне */
+body.pip #title,body.pip #btnFloat,body.pip #btnSet{display:none}
+body.pip #bar{min-height:34px;font-size:15px}
+body.pip #bar button{min-height:34px;font-size:15px}
+/* настройки */
+#settings{position:fixed;inset:0;background:rgba(20,12,8,.97);overflow:auto;padding:24px;font-family:"Segoe UI",system-ui,sans-serif;z-index:5}
+#settings h2{color:var(--plus);font-size:28px;margin-bottom:16px}
+#settings label{display:block;font-size:20px;margin:18px 0 6px;color:var(--label)}
+#settings input[type=text],#settings input[type=number],#settings select{width:100%;font-size:20px;padding:12px;border-radius:10px;
+  border:2px solid var(--border);background:var(--panel);color:#FFE2B0}
+#settings .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+#settings button{font-size:20px;padding:14px 18px;border-radius:12px;border:2px solid var(--border);background:var(--panel);color:var(--plus);cursor:pointer}
+#settings button.main{background:var(--plus);color:#24170F;font-weight:700}
+#settings .chk{display:flex;align-items:center;gap:12px;font-size:20px;margin-top:18px}
+#settings .chk input{width:28px;height:28px}
+#settings .hint{font-size:17px;color:var(--demo);margin-top:6px;line-height:1.4}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--plus);color:#24170F;font:700 20px system-ui,sans-serif;
+  padding:12px 20px;border-radius:12px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <span id="conn" title="Связь">●</span>
+    <span id="title">СЧЁТЧИК ПРИБЫЛИ</span>
+    <span class="sp"></span>
+    <button id="btnFloat" title="Плавающее окно поверх всех">⧉</button>
+    <button id="btnView" title="Вид">Авто</button>
+    <button id="btnSet" title="Настройки">⚙</button>
+  </div>
+  <div id="panels"></div>
+</div>
+
+<div id="settings" hidden>
+  <h2>Настройки</h2>
+  <label for="sDb">Адрес базы Firebase</label>
+  <input id="sDb" type="text" placeholder="https://имя-проекта-default-rtdb.europe-west1.firebasedatabase.app" autocomplete="off" spellcheck="false">
+  <label for="sKey">Ключ монитора (одинаковый на всех устройствах)</label>
+  <input id="sKey" type="text" autocomplete="off" spellcheck="false">
+  <div class="hint">Проще всего: на ПК нажмите «Ссылка для других устройств», отправьте ссылку себе и откройте её на планшете и телефоне — адрес и ключ подставятся сами.</div>
+  <label for="sSize">Размер цифр</label>
+  <select id="sSize"><option value="0.8">Маленький</option><option value="1">Средний</option><option value="1.2">Большой</option><option value="1.4">Очень большой</option></select>
+  <label for="sStale">Предупреждать «НЕТ ДАННЫХ» через, секунд</label>
+  <input id="sStale" type="number" min="10" step="10">
+  <div class="chk"><input id="sWake" type="checkbox"><span>Не гасить экран (для планшета-монитора)</span></div>
+  <div class="chk"><input id="sSim" type="checkbox"><span>Тест: симуляция торговли (без базы)</span></div>
+  <div class="row">
+    <button class="main" id="bSave">Сохранить</button>
+    <button id="bLink">Ссылка для других устройств</button>
+    <button id="bClose">Закрыть</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+// ---------- настройки
+const LS = "profitMonitor.v1";
+const DEF = {db:"", key:"", k:1, stale:120, view:"auto", wake:false, sim:false};
+let cfg = Object.assign({}, DEF, (()=>{try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return {}}})());
+// ссылка вида #db=...&key=... — подключает устройство одним касанием
+(function(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("db") && h.get("key")) {
+    cfg.db = h.get("db"); cfg.key = h.get("key"); cfg.sim = false; save();
+    history.replaceState(null, "", location.pathname + location.search);
+    setTimeout(()=>toast("Устройство подключено"), 300);
+  }
+  if (h.get("sim") === "1") cfg.sim = true;
+})();
+function save(){ try{localStorage.setItem(LS, JSON.stringify(cfg))}catch(e){} }
+
+const VIEWS = ["auto","real","demo","split"];
+const VIEW_NAMES = {auto:"Авто", real:"РЕАЛ", demo:"ДЕМО", split:"Оба"};
+const _el = {};
+const $ = id => _el[id] || (_el[id] = document.getElementById(id));  // кэш: элементы переезжают в плавающее окно
+
+// ---------- состояние данных
+let state = null;          // данные из базы
+let connOk = false;        // есть ли поток
+let connErr = "";          // текст ошибки
+let es = null, simTimer = null;
+
+// ---------- расчёты (та же логика, что в версии для ПК)
+function pnlOf(s){
+  if (!s || typeof s !== "object") return null;
+  if (typeof s.pnl === "number") return s.pnl;
+  if (typeof s.equity === "number" && typeof s.start_balance === "number") return s.equity - s.start_balance;
+  return null;
+}
+function pickLayout(d, view){
+  const r = (d && d.real) || {}, m = (d && d.demo) || {};
+  if (view === "real") return ["real"];
+  if (view === "demo") return ["demo"];
+  if (view === "split") return ["real","demo"];
+  if (r.active && m.active) return ["real","demo"];
+  if (r.active) return ["real"];
+  if (m.active) return ["demo"];
+  if (pnlOf(r) !== null) return ["real"];
+  return ["demo"];
+}
+const SYM = {EUR:"€", USD:"$", GBP:"£", PLN:"zł"};
+function money(v, cur){
+  const sym = SYM[cur||"EUR"] || cur || "€";
+  if (v === null || v === undefined) return "— " + sym;
+  const sign = v > 0.004 ? "+" : (v < -0.004 ? "−" : "");
+  const s = Math.abs(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ").replace(".", ",");
+  return sign + s + " " + sym;
+}
+function pct(v, base){
+  if (v === null || !base) return "";
+  const p = v / base * 100, sign = p > 0.004 ? "+" : (p < -0.004 ? "−" : "");
+  return sign + Math.abs(p).toFixed(2).replace(".", ",") + " %";
+}
+function colorOf(v){ return v === null ? "var(--dim)" : v > 0.004 ? "var(--plus)" : v < -0.004 ? "var(--minus)" : "var(--zero)"; }
+function ageText(s){ s = Math.max(0, Math.floor(s)); return s < 60 ? s + " с назад" : s < 3600 ? Math.floor(s/60) + " мин назад" : Math.floor(s/3600) + " ч назад"; }
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---------- отрисовка
+function render(){
+  document.documentElement.style.setProperty("--k", cfg.k);
+  const bodyEl = $("app").ownerDocument.documentElement;
+  bodyEl.style.setProperty("--k", cfg.k);
+  $("btnView").textContent = VIEW_NAMES[cfg.view] || "Авто";
+  const c = $("conn");
+  c.style.color = connOk ? "var(--plus)" : (connErr ? "var(--warn)" : "var(--dim)");
+  c.title = connOk ? "Связь есть" : (connErr || "Нет связи");
+
+  const secs = pickLayout(state, cfg.view);
+  const age = state && typeof state.updated_ts === "number" ? Date.now()/1000 - state.updated_ts : null;
+  const stale = age !== null && age > cfg.stale;
+  let html = "";
+  secs.forEach((name, i) => {
+    const big = i === 0, s = (state && state[name]) || {};
+    const title = name === "real" ? "РЕАЛ" : "ДЕМО";
+    const cls = "panel " + (big ? "big" : "small") + (secs.length === 1 ? " only" : "");
+    if (!state) {
+      const msg = !cfg.sim && (!cfg.db || !cfg.key) ? "нажмите ⚙ и подключите базу" : (connErr || "ждём данные от проекта");
+      html += `<section class="${cls}"><div class="top"><span style="color:var(--dim)">○ ${title}</span><span class="age"></span></div>
+        <div class="val" style="color:var(--dim)">ОЖИДАНИЕ</div><div class="sub" style="color:var(--dim)">${esc(msg)}</div></section>`;
+      return;
+    }
+    const v = pnlOf(s), on = !!s.active;
+    const badgeCol = on ? (name === "real" ? "var(--real)" : "var(--demo)") : "var(--dim)";
+    const ageHtml = (stale && on) ? `<span class="age warn">⚠ НЕТ ДАННЫХ ${ageText(age)}</span>`
+                                  : `<span class="age">${age === null ? "" : ageText(age)}</span>`;
+    const parts = [];
+    const p = pct(v, s.start_balance); if (p) parts.push(p);
+    if (typeof s.today_pnl === "number") parts.push("сегодня " + money(s.today_pnl, s.currency));
+    if (Number.isInteger(s.trades)) parts.push("сделок " + s.trades);
+    html += `<section class="${cls}">
+      <div class="top"><span style="color:${badgeCol}">${on ? "●" : "○"} ${title}${on ? "" : " · остановлен"}</span>${ageHtml}</div>
+      <div class="val" style="color:${(stale && on) ? "var(--dim)" : colorOf(v)}">${esc(money(v, s.currency))}</div>
+      <div class="sub">${esc(parts.join("   ·   ")) || "&nbsp;"}</div></section>`;
+  });
+  $("panels").innerHTML = html;
+  fitValues();
+}
+// большие суммы (например +12 345,67 €) уменьшаются ровно настолько, чтобы влезть в ширину
+function fitValues(){
+  $("panels").querySelectorAll(".val").forEach(el => {
+    el.style.fontSize = "";
+    let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+    while (el.scrollWidth > el.clientWidth + 1 && fs > 12 && n++ < 40){ fs *= 0.94; el.style.fontSize = fs + "px"; }
+  });
+}
+window.addEventListener("resize", () => fitValues());
+
+// ---------- синхронизация через Firebase Realtime Database (поток SSE, без библиотек)
+function setAt(path, val){
+  const parts = path.split("/").filter(Boolean);
+  if (!parts.length){ state = (val && typeof val === "object") ? val : null; return; }
+  if (!state || typeof state !== "object") state = {};
+  let o = state;
+  for (let i = 0; i < parts.length - 1; i++){
+    if (!o[parts[i]] || typeof o[parts[i]] !== "object") o[parts[i]] = {};
+    o = o[parts[i]];
+  }
+  const last = parts[parts.length - 1];
+  if (val === null) delete o[last]; else o[last] = val;
+}
+function dbUrl(){ return cfg.db.trim().replace(/\/+$/,"") + "/monitors/" + encodeURIComponent(cfg.key.trim()) + ".json"; }
+
+function connect(){
+  if (es){ es.close(); es = null; }
+  if (simTimer){ clearInterval(simTimer); simTimer = null; }
+  state = null; connOk = false; connErr = "";
+  if (cfg.sim){ startSim(); render(); return; }
+  if (!cfg.db || !cfg.key){ render(); return; }
+  try { es = new EventSource(dbUrl()); }
+  catch(e){ connErr = "неверный адрес базы"; render(); return; }
+  es.addEventListener("put",   e => { const m = JSON.parse(e.data); setAt(m.path, m.data); connOk = true; connErr = ""; render(); });
+  es.addEventListener("patch", e => { const m = JSON.parse(e.data);
+    for (const k in m.data) setAt(m.path.replace(/\/$/,"") + "/" + k, m.data[k]); connOk = true; render(); });
+  es.addEventListener("keep-alive", () => { connOk = true; render(); });
+  es.addEventListener("cancel", () => { connOk = false; connErr = "нет доступа: проверьте правила базы"; render(); });
+  es.onopen  = () => { connOk = true; connErr = ""; render(); };
+  es.onerror = () => { connOk = false; connErr = navigator.onLine ? "переподключение…" : "нет интернета"; render(); };
+}
+
+// ---------- симуляция (чтобы увидеть работу без базы)
+function startSim(){
+  const t0 = Date.now(); let demo = 1000, real = 1000;
+  state = {demo:{active:true, start_balance:1000, currency:"EUR", equity:1000, trades:0}, real:{active:false, start_balance:1000, currency:"EUR"}};
+  simTimer = setInterval(() => {
+    const t = (Date.now() - t0) / 1000;
+    if (t < 60){ demo += gauss()*2.5 + 0.15; Object.assign(state.demo, {equity:+demo.toFixed(2), today_pnl:+(demo-1000).toFixed(2), trades:Math.floor(t/5)}); }
+    else { state.demo.active = false; state.real.active = true; real += gauss()*1.8 + 0.05;
+      Object.assign(state.real, {equity:+real.toFixed(2), today_pnl:+(real-1000).toFixed(2), trades:Math.floor((t-60)/7)}); }
+    state.updated_ts = Date.now()/1000; connOk = true; render();
+  }, 1000);
+}
+function gauss(){ let u = 0, v = 0; while(!u) u = Math.random(); while(!v) v = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+
+// ---------- плавающее окно поверх всех (Chrome / Edge на ПК)
+let pipWin = null;
+async function openFloat(){
+  if (!("documentPictureInPicture" in window)){
+    toast("Плавающее окно есть в Chrome и Edge на ПК. На планшете используйте разделённый экран.");
+    return;
+  }
+  if (pipWin){ pipWin.close(); return; }
+  pipWin = await documentPictureInPicture.requestWindow({width: 460, height: 230});
+  const st = pipWin.document.createElement("style");
+  st.textContent = $("mainStyle").textContent;
+  pipWin.document.head.append(st);
+  pipWin.document.title = "Счётчик прибыли";
+  pipWin.document.body.classList.add("pip");
+  pipWin.document.body.append($("app"));
+  pipWin.addEventListener("pagehide", () => {
+    document.body.prepend($("app"));
+    pipWin = null; render();
+  });
+  render();
+}
+
+// ---------- управление
+function cycleView(){ cfg.view = VIEWS[(VIEWS.indexOf(cfg.view) + 1) % VIEWS.length]; save(); render(); }
+function bindGestures(doc){
+  let lastTap = 0;
+  doc.getElementById("panels").addEventListener("pointerup", () => {   // двойное касание = сменить вид
+    const now = Date.now(); if (now - lastTap < 350){ cycleView(); lastTap = 0; } else lastTap = now;
+  });
+}
+$("btnView").onclick = cycleView;
+$("btnFloat").onclick = openFloat;
+$("btnSet").onclick = () => {
+  $("sDb").value = cfg.db; $("sKey").value = cfg.key; $("sSize").value = String(cfg.k);
+  $("sStale").value = cfg.stale; $("sWake").checked = cfg.wake; $("sSim").checked = cfg.sim;
+  $("settings").hidden = false;
+};
+$("bClose").onclick = () => { $("settings").hidden = true; };
+$("bSave").onclick = () => {
+  cfg.db = $("sDb").value.trim(); cfg.key = $("sKey").value.trim();
+  cfg.k = parseFloat($("sSize").value) || 1; cfg.stale = Math.max(10, parseInt($("sStale").value) || 120);
+  cfg.wake = $("sWake").checked; cfg.sim = $("sSim").checked;
+  save(); $("settings").hidden = true; applyWake(); connect(); toast("Сохранено");
+};
+$("bLink").onclick = async () => {
+  const db = $("sDb").value.trim(), key = $("sKey").value.trim();
+  if (!db || !key){ toast("Сначала заполните адрес базы и ключ"); return; }
+  const link = location.origin + location.pathname + "#db=" + encodeURIComponent(db) + "&key=" + encodeURIComponent(key);
+  try { if (navigator.share) await navigator.share({title:"Счётчик прибыли", url:link}); else { await navigator.clipboard.writeText(link); toast("Ссылка скопирована"); } }
+  catch(e){ prompt("Скопируйте ссылку:", link); }
+};
+function toast(t){ const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(()=>el.style.display="none", 3500); }
+
+// не гасить экран
+let wakeLock = null;
+async function applyWake(){
+  try {
+    if (cfg.wake && "wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen");
+    else if (!cfg.wake && wakeLock){ await wakeLock.release(); wakeLock = null; }
+  } catch(e){}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ applyWake(); if (!cfg.sim && cfg.db && (!es || es.readyState === 2)) connect(); } });
+window.addEventListener("online", () => { if (!cfg.sim) connect(); });
+
+bindGestures(document);
+setInterval(render, 1000);   // обновлять «N с назад» и предупреждение
+connect(); applyWake(); render();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
