@@ -1,6 +1,6 @@
 {
   "name": "Счётчик прибыли",
-  "short_name": "Прибыль",
+  "short_name": "Счётчик",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
